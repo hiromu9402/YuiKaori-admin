@@ -147,6 +147,13 @@ def import_site(site_dir):
                               for k, t in enumerate(entry["medley"], start=1)]
                 else:
                     items.append(m.SetlistItem(live=live, section=section, pos=pos, song=song_for(entry)))
+        by_place = {(it.section, it.pos, it.sub_pos): it for it in items}
+        for mark in x.get("marks", []):
+            it = by_place.get((dict(sections)[mark["part"]], mark["no"], mark.get("sub", 0)))
+            if it is None:
+                warnings.append(f"ショート版・備考の位置に曲がありません: {x['id']} {mark}")
+                continue
+            it.short, it.note = bool(mark.get("short")), mark.get("note", "")
         m.SetlistItem.objects.bulk_create(items)
 
     for i, x in enumerate(events_json):

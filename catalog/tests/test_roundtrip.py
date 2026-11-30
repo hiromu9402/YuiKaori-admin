@@ -74,6 +74,20 @@ class RoundTripTests(LegacyDataTestCase):
             self.assertEqual(import_site(tmp), [])
             self.assertEqual(build_all(), self.exported)
 
+    def test_marks_survive_reimport(self):
+        """ショート版・備考も、書き出した JSON から作り直して元に戻ること。"""
+        from catalog.importer import import_site
+        m.SetlistItem.objects.filter(pk=m.SetlistItem.objects.filter(sub_pos=2).first().pk).update(short=True)
+        m.SetlistItem.objects.filter(pk=m.SetlistItem.objects.filter(sub_pos=0).first().pk).update(note="Acoustic ver.")
+        exported = build_all()
+        self.assertEqual(sum(len(x.get("marks", [])) for x in exported["setlist.json"]), 2)
+        with tempfile.TemporaryDirectory() as tmp:
+            write_all(tmp, exported)
+            self.assertEqual(import_site(tmp), [])
+            self.assertEqual(build_all(), exported)
+        self.assertEqual(m.SetlistItem.objects.filter(short=True).count(), 1)
+        self.assertEqual(m.SetlistItem.objects.filter(note="Acoustic ver.").count(), 1)
+
 
 class WriteTests(LegacyDataTestCase):
     def test_idempotent(self):

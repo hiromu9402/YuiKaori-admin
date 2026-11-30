@@ -173,6 +173,9 @@ class SetlistItem(models.Model):
     pos = models.PositiveIntegerField("曲順")
     sub_pos = models.PositiveIntegerField("メドレー内の順番", default=0, help_text="メドレーでなければ 0")
     song = models.ForeignKey(Song, on_delete=models.PROTECT, verbose_name="曲")
+    short = models.BooleanField("ショート版", default=False, help_text="短く歌った（ショートバージョン）。披露回数には数える")
+    note = models.CharField("備考", max_length=100, blank=True,
+                            help_text="例: Acoustic ver.（曲として登録しないライブだけのアレンジなど）")
 
     class Meta:
         ordering = ["live", "section", "pos", "sub_pos"]

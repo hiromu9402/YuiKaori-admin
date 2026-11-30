@@ -60,11 +60,12 @@ def save_setlist(live, entries):
     index = SongIndex()
     items = []
     for e in entries:
-        for k, t in enumerate(e.titles, start=1):
+        for k, (t, (short, note)) in enumerate(zip(e.titles, e.marks), start=1):
             song, _ = index.resolve(t)
             if song is None:
                 raise ValueError(f"曲名を解決できません: {t}")
-            items.append(m.SetlistItem(live=live, section=e.section, pos=e.pos, sub_pos=k if e.medley else 0, song=song))
+            items.append(m.SetlistItem(live=live, section=e.section, pos=e.pos, sub_pos=k if e.medley else 0, song=song,
+                                       short=short, note=note))
     live.setlist_items.all().delete()
     m.SetlistItem.objects.bulk_create(items)
     return len(items)

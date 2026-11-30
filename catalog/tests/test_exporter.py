@@ -3,7 +3,7 @@ import datetime
 from django.test import SimpleTestCase
 
 from catalog import models as m
-from catalog.exporter import ja_date, one_or_many, setlist_sections
+from catalog.exporter import ja_date, one_or_many, setlist_marks, setlist_sections
 
 
 class FormatTests(SimpleTestCase):
@@ -23,8 +23,8 @@ class FormatTests(SimpleTestCase):
 
 
 class SetlistSectionsTests(SimpleTestCase):
-    def item(self, section, pos, sub_pos, title):
-        return m.SetlistItem(section=section, pos=pos, sub_pos=sub_pos, song=m.Song(title=title))
+    def item(self, section, pos, sub_pos, title, short=False, note=""):
+        return m.SetlistItem(section=section, pos=pos, sub_pos=sub_pos, song=m.Song(title=title), short=short, note=note)
 
     def test_medley_and_sections(self):
         items = [
@@ -45,3 +45,18 @@ class SetlistSectionsTests(SimpleTestCase):
         out = setlist_sections(items)
         self.assertEqual(out["main"], [{"medley": ["A"]}])
         self.assertEqual(out["encore"], [{"medley": ["B"]}])
+
+    def test_marks(self):
+        items = [
+            self.item("main", 1, 0, "A"),
+            self.item("main", 3, 0, "B", short=True),          # 曲順が飛んでいても、配列の位置（2 番目）にする
+            self.item("main", 4, 1, "M1"),
+            self.item("main", 4, 2, "M2", short=True, note="1番のみ"),
+            self.item("encore", 1, 0, "E1", note="Acoustic ver."),
+        ]
+        self.assertEqual(setlist_marks(items), [
+            {"part": "setlist", "no": 2, "short": True},
+            {"part": "setlist", "no": 3, "sub": 2, "short": True, "note": "1番のみ"},
+            {"part": "encore", "no": 1, "note": "Acoustic ver."},
+        ])
+        self.assertEqual(setlist_marks(items[:1]), [])
