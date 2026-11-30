@@ -70,6 +70,32 @@ def setlist_sections(items):
     return out
 
 
+SECTION_KEYS = {m.SetlistItem.MAIN: "setlist", m.SetlistItem.ENCORE: "encore", m.SetlistItem.WENCORE: "Wencore"}
+
+
+def setlist_marks(items):
+    """ショート版・備考のある曲を [{"part": "setlist", "no": 5, "sub": 2, "short": true, "note": "…"}] にする。
+    no は区分の中で何番目か（setlist などの配列の 1 から数えた位置）、sub はメドレーの中で何番目か（メドレーでなければ付けない）。"""
+    positions = defaultdict(list)
+    for it in items:
+        if (it.section, it.pos) not in positions[it.section]:
+            positions[it.section].append((it.section, it.pos))
+    order = {key: i for sec in positions.values() for i, key in enumerate(sorted(sec), start=1)}
+    marks = []
+    for it in sorted(items, key=lambda i: (list(SECTION_KEYS).index(i.section), i.pos, i.sub_pos)):
+        if not (it.short or it.note):
+            continue
+        mark = {"part": SECTION_KEYS[it.section], "no": order[(it.section, it.pos)]}
+        if it.sub_pos:
+            mark["sub"] = it.sub_pos
+        if it.short:
+            mark["short"] = True
+        if it.note:
+            mark["note"] = it.note
+        marks.append(mark)
+    return marks
+
+
 def export_lives():
     lives = m.Live.objects.select_related("tour").prefetch_related(
         Prefetch("liveartist_set", queryset=m.LiveArtist.objects.select_related("artist")),
@@ -87,6 +113,9 @@ def export_lives():
             row["encore"] = sections[m.SetlistItem.ENCORE]
         if sections[m.SetlistItem.WENCORE]:
             row["Wencore"] = sections[m.SetlistItem.WENCORE]
+        marks = setlist_marks(live.setlist_items.all())
+        if marks:
+            row["marks"] = marks
         result.append(row)
     return result
 

@@ -5,7 +5,7 @@ from django.test import SimpleTestCase
 from catalog import models as m
 from catalog.ordering import place_by_date_desc
 from catalog.services import suggest_live_id
-from catalog.setlist_text import Entry, SetlistSyntaxError, parse, to_text
+from catalog.setlist_text import Entry, SetlistSyntaxError, parse, split_marks, to_text, with_marks
 
 from .helpers import LegacyDataTestCase
 
@@ -30,6 +30,22 @@ class ParseTests(SimpleTestCase):
             Entry("wencore", 1, ["治癒治癒ちゅっ♡"]),
         ])
 
+    def test_short_and_note(self):
+        entries = parse("Raise [short]\n"
+                        "夜とワンダーランド [備考：Acoustic ver.]\n"
+                        "[メドレー] Empty//Princess. [SHORT] / Raise [ショート] [備考: 1番のみ] / Gift")
+        self.assertEqual(entries[0], Entry("main", 1, ["Raise"], marks=[(True, "")]))
+        self.assertEqual(entries[1], Entry("main", 2, ["夜とワンダーランド"], marks=[(False, "Acoustic ver.")]))
+        self.assertEqual(entries[2].titles, ["Empty//Princess.", "Raise", "Gift"])
+        self.assertEqual(entries[2].marks, [(True, ""), (True, "1番のみ"), (False, "")])
+
+    def test_marks_round_trip(self):
+        for text in ["Raise", "Raise [short]", "Raise [備考: Acoustic ver.]", "Raise [short] [備考: x]"]:
+            with self.subTest(text=text):
+                self.assertEqual(with_marks(*split_marks(text)), text)
+        # 曲名の途中の角かっこは印として扱わない
+        self.assertEqual(split_marks("[short] Raise"), ("[short] Raise", False, ""))
+
     def test_double_slash_in_title_is_not_a_separator(self):
         entries = parse("[メドレー] Empty//Princess. / Raise")
         self.assertEqual(entries[0].titles, ["Empty//Princess.", "Raise"])
@@ -42,6 +58,8 @@ class ParseTests(SimpleTestCase):
             "== 本編2\nRaise": "区分「本編2」はわかりません",
             "Raise\n== アンコール\nA\n== アンコール\nB": "2回出てきます",
             "[メドレー]  ": "メドレーの曲がありません",
+            "[short]": "1行目: 曲名がありません",
+            "[メドレー] Raise / [short]": "1行目: 曲名がありません",
             "== アンコール\nRaise": "本編の曲がありません",
             "": "本編の曲がありません",
         }
@@ -55,10 +73,26 @@ class TextRoundTripTests(LegacyDataTestCase):
     def test_every_live_round_trips(self):
         """すべての公演で、テキストにして読み直すと元のセットリストと同じになること。"""
         for live in m.Live.objects.prefetch_related("setlist_items__song"):
-            items = sorted((i.section, i.pos, i.sub_pos, i.song.title) for i in live.setlist_items.all())
-            parsed = sorted((e.section, e.pos, k if e.medley else 0, t)
-                            for e in parse(to_text(live)) for k, t in enumerate(e.titles, start=1))
+            items = sorted((i.section, i.pos, i.sub_pos, i.song.title, i.short, i.note) for i in live.setlist_items.all())
+            parsed = sorted((e.section, e.pos, k if e.medley else 0, t, short, note)
+                            for e in parse(to_text(live))
+                            for k, (t, (short, note)) in enumerate(zip(e.titles, e.marks), start=1))
             self.assertEqual(parsed, items, live.id)
+
+
+    def test_marks_round_trip_and_save(self):
+        """ショート版・備考を付けて保存し、テキストに戻しても同じになること。"""
+        from catalog.services import save_setlist
+        live = m.Live.objects.filter(setlist_items__sub_pos=2).distinct().first()
+        text = to_text(live)
+        lines = text.splitlines()
+        lines[0] += " [short]"
+        medley = next(i for i, line in enumerate(lines) if line.startswith("[メドレー]"))
+        lines[medley] = lines[medley].replace(" / ", " [備考: 1番のみ] / ", 1)
+        save_setlist(live, parse("\n".join(lines)))
+        self.assertEqual(to_text(live), "\n".join(lines))
+        self.assertEqual(live.setlist_items.filter(short=True).count(), 1)
+        self.assertEqual(live.setlist_items.get(note="1番のみ").sub_pos, 1)
 
 
 class SuggestIdAndOrderingTests(LegacyDataTestCase):

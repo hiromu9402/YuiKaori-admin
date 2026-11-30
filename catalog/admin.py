@@ -136,7 +136,7 @@ class SetlistItemInline(admin.TabularInline):
     model = m.SetlistItem
     autocomplete_fields = ["song"]
     extra = 0
-    fields = ["section", "pos", "sub_pos", "song"]
+    fields = ["section", "pos", "sub_pos", "song", "short", "note"]
 
 
 class ChecklistEntryForLiveInline(admin.TabularInline):
