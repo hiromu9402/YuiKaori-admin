@@ -39,8 +39,10 @@
   <details{% if update_report.missing_setlists %} open{% endif %}>
     <summary>セットリストがない過去のライブ（{{ update_report.missing_setlists|length }} 件）</summary>
     <ul>{% for e in update_report.missing_setlists %}
-      <li>{% if e.is_new %}<b style="color: var(--error-fg);">新</b> {% endif %}{{ e.date }} <a href="{% url 'admin:catalog_event_change' e.pk %}">{{ e.title }}</a></li>
+      <li>{% if e.is_new %}<b style="color: var(--error-fg);">新</b> {% endif %}{{ e.date }} <a href="{% url 'admin:catalog_event_change' e.pk %}">{{ e.title }}</a>
+        <form method="post" action="{% url 'admin:setlist_checked' e.pk %}" style="display: inline;">{% csrf_token %}<button type="submit" class="button" style="padding: 2px 8px; font-size: 0.85em;" title="公演を登録しないと決めたライブを、候補に出さないようにする">確認済みにする</button></form></li>
     {% empty %}<li>ありません</li>{% endfor %}</ul>
+    <p class="help">公演を登録しないと決めたライブ（キャラクターとしての出演など）は「確認済みにする」で候補から外せます。戻すときはイベントの編集画面で「セットリスト確認済み」を外します。</p>
   </details>
   <details>
     <summary>これから 1 か月のライブ（{{ update_report.upcoming|length }} 件。終わったらセットリストを足す）</summary>

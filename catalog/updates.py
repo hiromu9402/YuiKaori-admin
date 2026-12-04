@@ -77,6 +77,15 @@ def save_report(report):
     os.replace(tmp, path)
 
 
+def dismiss_missing_setlist(pk):
+    """保存済みの候補から「セットリストがない過去のライブ」の 1 件を外す（確認済みにしたとき、次の実行を待たずに消す）。"""
+    report = load_report()
+    if not report:
+        return
+    report["missing_setlists"] = [x for x in report.get("missing_setlists", []) if x.get("pk") != pk]
+    save_report(report)
+
+
 def load_source():
     """update_sources.json を読む。ないときは None。"""
     try:
@@ -242,7 +251,7 @@ def build_report(today=None, fetch=None, wait=None, source=None, fetch_json=None
         checked = len(found)
         new = [{**e, "url": source["event_url"].format(id=e["id"])} for e in missing_events(found)]
     packages, package_errors = outdated_packages(fetch_json)
-    no_setlist = (Event.objects.filter(class1="ライブ", live__isnull=True, date__lt=today,
+    no_setlist = (Event.objects.filter(class1="ライブ", live__isnull=True, setlist_checked=False, date__lt=today,
                                        date__gte=today - timedelta(days=SETLIST_DAYS))
                   .prefetch_related("artists").order_by("-date", "sort"))
     upcoming = (Event.objects.filter(class1__in=LIVE_CLASSES, date__gte=today,

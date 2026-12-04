@@ -148,6 +148,29 @@ class ReportTests(NoNetworkMixin, TestCase):
         report = updates.build_report(TODAY, fetch=fetch, wait=0, source=SOURCE)
         self.assertEqual([e["title"] for e in report["new_events"]], ["国内のフェス DAY2"])
 
+    def test_setlist_checked_is_not_a_candidate(self):
+        checked = m.Event.objects.create(date=date(2026, 10, 2), title="キャラクターとしての出演", class1="ライブ",
+                                         setlist_checked=True)
+        report = updates.build_report(TODAY, fetch=self.fetch, wait=0, source=SOURCE)
+        self.assertNotIn(checked.pk, [e["pk"] for e in report["missing_setlists"]])
+        self.assertIn(self.no_setlist.pk, [e["pk"] for e in report["missing_setlists"]])
+
+    def test_mark_setlist_checked_from_top_page(self):
+        with tempfile.TemporaryDirectory() as tmp, override_settings(DATA_DIR=Path(tmp)):
+            updates.save_report(updates.build_report(TODAY, fetch=self.fetch, wait=0, source=SOURCE))
+            user = get_user_model().objects.create_superuser("owner", password="test-password-1234")
+            self.client.force_login(user, backend="django.contrib.auth.backends.ModelBackend")
+            url = reverse("admin:setlist_checked", args=[self.no_setlist.pk])
+            self.assertContains(self.client.get(reverse("admin:index")), url)
+            self.assertEqual(self.client.get(url).status_code, 405)  # POST だけ受け付ける
+            response = self.client.post(url, follow=True)
+            self.assertContains(response, "セットリスト確認済みにしました")
+            self.no_setlist.refresh_from_db()
+            self.assertTrue(self.no_setlist.setlist_checked)
+            # 保存済みの候補からも、次の実行を待たずに消える
+            self.assertEqual(updates.load_report()["missing_setlists"], [])
+            self.assertNotContains(response, url)
+
     def test_without_source(self):
         # 読み先の設定がないときは、外のサイトを読まず、ほかの 2 つだけを集める
         with tempfile.TemporaryDirectory() as tmp, override_settings(DATA_DIR=Path(tmp)):

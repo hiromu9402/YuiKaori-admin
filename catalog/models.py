@@ -200,6 +200,10 @@ class Event(models.Model):
     info = models.TextField("備考", blank=True)
     live = models.ForeignKey(Live, on_delete=models.SET_NULL, null=True, blank=True,
                              related_name="events", verbose_name="セットリスト（公演）")
+    # 公演を登録しないと決めたライブの印（公開用の JSON には書き出さない）
+    setlist_checked = models.BooleanField(
+        "セットリスト確認済み", default=False,
+        help_text="公演を登録しないと決めたライブ（キャラクターとしての出演など）。データ更新の候補「セットリストがない過去のライブ」に出さない")
     artists = models.ManyToManyField(Artist, through="EventArtist", verbose_name="アーティスト")
     sort = models.IntegerField("並び順", default=0)
 

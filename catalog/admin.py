@@ -297,7 +297,7 @@ class EventArtistInline(admin.TabularInline):
 @admin.register(m.Event)
 class EventAdmin(AppendOrderMixin, admin.ModelAdmin):
     list_display = ["date", "weekday", "start_time", "title", "class1", "class2", "venue", "setlist_link"]
-    list_filter = ["class1", "class2", "artists"]
+    list_filter = ["class1", "class2", "artists", "setlist_checked"]
     search_fields = ["title", "title2", "venue", "sponsor", "info"]
     date_hierarchy = "date"
     autocomplete_fields = ["live"]
