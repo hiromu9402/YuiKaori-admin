@@ -104,9 +104,12 @@ def import_site(site_dir):
             title=clean(x["title"]), artist=artists[x["artist"]], in_catalog=True,
             lyrics=join_multi(x["lyrics"]), music=join_multi(x["music"]), arranger=join_multi(x["arranger"]),
             length=x["length"], utanet=x["utanet"], mv=x["MVlink"], dance=x["Dancelink"], video=x["videolink"],
-            other=x["otherlink"], call=x["call"], info=x["info"], sort=i * SORT_STEP)
+            other=x["otherlink"], call=x["call"], info=x["info"], cover=bool(x.get("cover")), sort=i * SORT_STEP)
         songs[song.title] = song
         m.SongCD.objects.bulk_create(m.SongCD(song=song, cd=cds[t], ord=j) for j, t in enumerate(as_list(x["CDtitle"])))
+    for x in songs_json:
+        if x.get("same_as"):
+            m.Song.objects.filter(title=clean(x["title"])).update(same_as=songs[clean(x["same_as"])])
     next_song_sort = len(songs_json) * SORT_STEP
 
     def song_for(title):

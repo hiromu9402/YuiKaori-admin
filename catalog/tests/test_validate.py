@@ -62,6 +62,18 @@ class ValidateTests(LegacyDataTestCase):
         m.Song.objects.create(title="アーティストなしの曲", in_catalog=True)
         self.assert_error("アーティストが設定されていません")
 
+    def test_same_as_chain_and_self(self):
+        raise_ = m.Song.objects.get(title="Raise")
+        album = m.Song.objects.get(title="PON de Fighting!")
+        raise_.same_as = album
+        raise_.save()
+        album.same_as = raise_
+        album.save()
+        self.assert_error("さらに別の曲を指しています")
+        album.same_as = album
+        album.save()
+        self.assert_error("その曲自身が選ばれています")
+
     def test_alias_conflicts_with_title(self):
         m.SongAlias.objects.create(alias="Raise", song=m.Song.objects.get(title="Raise"))
         self.assertEqual(validate()[0], [])  # 同じ曲を指すなら問題ない

@@ -79,11 +79,13 @@ class SongAliasInline(admin.TabularInline):
 class SongAdmin(AppendOrderMixin, admin.ModelAdmin):
     list_display = ["title", "artist", "in_catalog", "length", "performed"]
     ordering = ["sort", "id"]
-    list_filter = ["in_catalog", "artist"]
+    list_filter = ["in_catalog", "artist", "cover"]
     search_fields = ["title", "aliases__alias"]
+    autocomplete_fields = ["same_as"]
     inlines = [SongCDInline, SongAliasInline]
     fieldsets = [
         (None, {"fields": ["title", "artist", "in_catalog"]}),
+        ("未回収チェックでの数え方", {"fields": ["same_as", "cover"]}),
         ("クレジット", {"fields": ["lyrics", "music", "arranger", "length"]}),
         ("リンク", {"fields": ["utanet", "mv", "video", "dance", "other", "call"]}),
         (None, {"fields": ["info"]}),
