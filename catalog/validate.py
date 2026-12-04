@@ -29,6 +29,16 @@ def validate():
     for song in m.Song.objects.filter(in_catalog=True, artist__isnull=True):
         errors.append(f"楽曲一覧に載せる曲にアーティストが設定されていません: {song}")
 
+    # 「同じ曲として数える元の曲」は、楽曲一覧に載っていて、それ自体は別の曲を指していない曲にする
+    for song in m.Song.objects.filter(same_as__isnull=False).select_related("same_as"):
+        base = song.same_as
+        if base == song:
+            errors.append(f"同じ曲として数える元の曲に、その曲自身が選ばれています: {song}")
+        elif not base.in_catalog:
+            errors.append(f"同じ曲として数える元の曲が楽曲一覧に載っていません: {song} → {base}")
+        elif base.same_as_id:
+            errors.append(f"同じ曲として数える元の曲が、さらに別の曲を指しています: {song} → {base} → {base.same_as}")
+
     titles = {s.title: s for s in m.Song.objects.all()}
     for alias in m.SongAlias.objects.select_related("song"):
         other = titles.get(alias.alias)

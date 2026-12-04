@@ -15,6 +15,17 @@ class RoundTripTests(LegacyDataTestCase):
         super().setUpTestData()
         cls.exported = build_all()
 
+    def test_same_as_and_cover_are_exported_only_when_set(self):
+        album = m.Song.objects.get(title="PON de Fighting!")
+        album.same_as = m.Song.objects.get(title="Raise")
+        album.save()
+        m.Song.objects.filter(title="バレンタイン・キッス").update(cover=True)
+        songs = {s["title"]: s for s in build_all()["song.json"]}
+        self.assertEqual(songs["PON de Fighting!"]["same_as"], "Raise")
+        self.assertTrue(songs["バレンタイン・キッス"]["cover"])
+        self.assertNotIn("same_as", songs["Raise"])
+        self.assertNotIn("cover", songs["Raise"])
+
     def test_import_warnings(self):
         # 旧版の my_c.html にある存在しない公演ID（本当は 2023080601）だけが警告になる
         self.assertEqual(len(self.import_warnings), 1, self.import_warnings)

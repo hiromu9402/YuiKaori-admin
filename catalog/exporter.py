@@ -29,7 +29,7 @@ def ja_date(d):
 
 
 def export_songs():
-    songs = (m.Song.objects.filter(in_catalog=True).select_related("artist")
+    songs = (m.Song.objects.filter(in_catalog=True).select_related("artist", "same_as")
              .prefetch_related(Prefetch("songcd_set", queryset=m.SongCD.objects.select_related("cd"))))
     return [{
         "title": s.title,
@@ -46,6 +46,9 @@ def export_songs():
         "otherlink": s.other,
         "call": s.call,
         "info": s.info,
+        # 未回収チェックでの数え方。設定したときだけ書く
+        **({"same_as": s.same_as.title} if s.same_as else {}),
+        **({"cover": True} if s.cover else {}),
     } for s in songs]
 
 

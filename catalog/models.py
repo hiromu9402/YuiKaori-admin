@@ -64,6 +64,13 @@ class Song(models.Model):
     call = models.CharField("コール表", max_length=100, blank=True,
                             help_text="数字なら seesaa の記事番号、文字列ならはてなのエントリー名")
     info = models.TextField("備考", blank=True)
+    # 未回収チェック・自分の記録での数え方（song.json に same_as / cover として書き出す）
+    same_as = models.ForeignKey(
+        "self", on_delete=models.SET_NULL, null=True, blank=True, related_name="versions",
+        verbose_name="同じ曲として数える元の曲",
+        help_text="別バージョン（album ver.・リアレンジ版・ソロ版など）のとき、元の曲を選ぶ。元の曲を聴けば回収済みになる")
+    cover = models.BooleanField("カバー曲", default=False,
+                                help_text="CD に収録したカバー曲。未回収チェック・自分の記録では数えない")
     cds = models.ManyToManyField(CD, through="SongCD", blank=True, verbose_name="収録CD")
     sort = models.IntegerField("並び順", default=0)
 

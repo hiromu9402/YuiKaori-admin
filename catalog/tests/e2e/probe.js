@@ -64,6 +64,9 @@ const probes = {
       return { id: cb.id, heading, label: label.trim() };
     });
     await waitFor(() => { try { return w.eval('songData && setlistData'); } catch (e) { return false; } });
+    // DB 化する前の画面は、メドレーの曲も回収済みに数えていた（今は切り替えで同じ数え方になる）
+    const partial = doc.querySelector('.cl-partial-toggle');
+    if (partial && !partial.checked) partial.click();
     const missing = {};
     for (const cb of boxes) {
       boxes.forEach(c => { c.checked = false; });
