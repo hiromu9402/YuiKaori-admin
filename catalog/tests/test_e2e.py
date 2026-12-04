@@ -33,6 +33,10 @@ class FrontendRegressionTests(LegacyDataTestCase):
             runner.build_site(site_dir, json_dir=json_dir)
             cls.actual = runner.collect(site_dir)
             lives = json.loads((Path(json_dir) / "setlist.json").read_text(encoding="utf-8"))
+            songs = json.loads((Path(json_dir) / "song.json").read_text(encoding="utf-8"))
+        # オンラインの公演で聴いた曲は、未回収チェックでいつも未回収にした（以前は回収済み）
+        cls.online = {live["id"] for live in lives if live.get("venue") == "オンライン開催"}
+        cls.catalog_size = Counter(s["artist"] for s in songs if not s.get("same_as") and not s.get("cover"))
         cls.expected = json.loads(runner.EXPECTED_FILE.read_text(encoding="utf-8"))
         # DB 化で意図して変わる点：月がゼロ埋め（"03"）されていたイベントが、カレンダーに出るようになる
         cls.expected = copy.deepcopy(cls.expected)
@@ -65,6 +69,9 @@ class FrontendRegressionTests(LegacyDataTestCase):
                 # 旧版の my_c.html にあった存在しない公演ID（取り込みで除外している）
                 expected["items"] = [i for i in expected["items"] if i["id"] != "2020120501"]
                 expected["missing"].pop("2020120501", None)
+                artist = {"my.html": "小倉唯", "my_c.html": "石原夏織", "my_f.html": "ゆいかおり"}[page]
+                for live_id in self.online & expected["missing"].keys():
+                    expected["missing"][live_id] = f"未回収楽曲数: {self.catalog_size[artist]}"
                 self.assertEqual(self.actual[page]["items"], expected["items"])
                 self.assertEqual(self.actual[page]["missing"], expected["missing"])
 
