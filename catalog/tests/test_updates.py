@@ -119,6 +119,9 @@ class ReportTests(NoNetworkMixin, TestCase):
             m.EventArtist.objects.create(event=ev, artist=yui)
             return ev
         event(date(2027, 1, 1), "既に登録済みのイベント", "イベント")
+        # 海外のイベントは DB が現地の日付、外部の一覧が日本の日付（1 日あと）
+        event(date(2027, 1, 20), "ウマ娘 WORLD TOUR in LONDON DAY2", "イベント")
+        event(date(2027, 1, 20), "国内のフェス DAY1", "イベント")
         cls.no_setlist = event(date(2026, 10, 1), "セットリストのないライブ", "ライブ")
         event(date(2026, 11, 1), "セットリストのあるライブ", "ライブ", live)
         event(date(2024, 1, 1), "古いライブ", "ライブ")  # SETLIST_DAYS より前
@@ -137,6 +140,13 @@ class ReportTests(NoNetworkMixin, TestCase):
         text = updates.summary(report, "https://admin.example.com/")
         self.assertIn("テストの一覧にあって DB にないイベント: 1 件", text)
         self.assertIn("https://admin.example.com/", text)
+
+    def test_overseas_event_one_day_later(self):
+        # 前の日の同じ題名（海外）は登録済みとみなし、前の日に DAY1 しかない DAY2（国内）は候補に出す
+        def fetch(url):
+            return page((3, "2027-01-21", "ウマ娘 WORLD TOUR in LONDON DAY2", "会場"), (4, "2027-01-21", "国内のフェス DAY2", "会場"))
+        report = updates.build_report(TODAY, fetch=fetch, wait=0, source=SOURCE)
+        self.assertEqual([e["title"] for e in report["new_events"]], ["国内のフェス DAY2"])
 
     def test_without_source(self):
         # 読み先の設定がないときは、外のサイトを読まず、ほかの 2 つだけを集める

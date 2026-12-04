@@ -209,12 +209,23 @@ def same_event(a, b):
 
 
 def missing_events(found):
-    """DB に同じ日付・似た題名のイベントがないものを返す。"""
+    """DB に同じ日付・似た題名のイベントがないものを返す。
+
+    DB の日付は現地時間、外部の一覧は日本時間なので、日本より時刻が遅い国（アメリカ・ヨーロッパなど）の
+    イベントは、外部の一覧のほうが 1 日あとになることがある。前の日の DB のイベントとは、題名がそろって
+    同じとき（記号・空白を除いて一致）だけ同じイベントとみなす（国内の DAY1・DAY2 を取り違えないため）。
+    """
     dates = {date.fromisoformat(e["date"]) for e in found}
     by_date = {}
-    for ev in Event.objects.filter(date__in=dates):
+    for ev in Event.objects.filter(date__in=dates | {d - timedelta(days=1) for d in dates}):
         by_date.setdefault(ev.date.isoformat(), []).append(f"{ev.title} {ev.title2}")
-    return [e for e in found if not any(same_event(e["title"], t) for t in by_date.get(e["date"], []))]
+
+    def registered(e):
+        if any(same_event(e["title"], t) for t in by_date.get(e["date"], [])):
+            return True
+        day_before = (date.fromisoformat(e["date"]) - timedelta(days=1)).isoformat()
+        return any(normalize(e["title"]) == normalize(t) for t in by_date.get(day_before, []))
+    return [e for e in found if not registered(e)]
 
 
 def event_row(ev):
