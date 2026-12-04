@@ -6,8 +6,11 @@ Chromium がない環境では skip する。
 """
 import copy
 import json
+import re
 import tempfile
 import unittest
+from collections import Counter
+from pathlib import Path
 
 from django.test import tag
 
@@ -29,10 +32,25 @@ class FrontendRegressionTests(LegacyDataTestCase):
             write_all(json_dir)
             runner.build_site(site_dir, json_dir=json_dir)
             cls.actual = runner.collect(site_dir)
+            lives = json.loads((Path(json_dir) / "setlist.json").read_text(encoding="utf-8"))
         cls.expected = json.loads(runner.EXPECTED_FILE.read_text(encoding="utf-8"))
         # DB 化で意図して変わる点：月がゼロ埋め（"03"）されていたイベントが、カレンダーに出るようになる
         cls.expected = copy.deepcopy(cls.expected)
         cls.expected["calendar"]["events"] += 1
+        # 披露回数は、1 公演で同じ曲を 2 回歌ったら 2 回と数えるようにした（以前は公演の数）。増える分を足す
+        extra = Counter()
+        for live in lives:
+            titles = [t for key in ("setlist", "encore", "Wencore") for item in live.get(key) or []
+                      for t in (item["medley"] if isinstance(item, dict) else [item])]
+            for title, n in Counter(titles).items():
+                extra[title] += n - 1
+        for rows in cls.expected["index"].values():
+            for row in rows:
+                row[1] = str(int(row[1]) + extra[row[0]])
+        for key, text in cls.expected["sub"].items():
+            if key.startswith("search:"):
+                title = key[len("search:"):]
+                cls.expected["sub"][key] = re.sub(r"(\d+)回$", lambda m: f"{int(m.group(1)) + extra[title]}回", text)
 
     def test_index_counts(self):
         self.assertEqual(self.actual["index"], self.expected["index"])
